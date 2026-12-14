@@ -1,0 +1,24 @@
+# golangci-lint v2 -- https://golangci-lint.run/docs/configuration/file/
+# misspell is set to US spelling, which Pinax uses.
+version: "2"
+
+run:
+  timeout: 3m
+
+linters:
+  default: standard
+  enable:
+    - gocritic
+    - misspell
+    - revive
+    - unconvert
+    - unparam
+  settings:
+    misspell:
+      locale: US
+  exclusions:
+    generated: strict
+
+formatters:
+  enable:
+    - goimports

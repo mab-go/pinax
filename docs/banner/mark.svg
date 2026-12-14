@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120">
+<title>Pinax</title>
+<rect width="120" height="120" rx="16" fill="#f4ecd9"/>
+<polygon points="10.0,44.0 74.0,44.0 74.0,106.0 10.0,106.0" fill="#e6d8b8" stroke="#23282a" stroke-width="2.6" stroke-linejoin="round"/>
+<polygon points="16.0,50.0 68.0,50.0 68.0,100.0 16.0,100.0" fill="#363c41" stroke="#23282a" stroke-width="1.1" stroke-linejoin="round"/>
+<polyline points="20.0,88.1 26.3,87.5 32.6,87.1 38.9,87.1 45.2,87.1 51.5,86.9 57.8,87.8 58.3,88.0" fill="none" stroke="#efe4c9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="24.1,90.9 27.7,85.7 31.2,80.5 34.3,75.0 37.5,69.6 40.5,64.0 42.8,58.9" fill="none" stroke="#efe4c9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="56.5,94.9 53.2,89.5 50.6,83.7 47.2,78.4 44.2,72.9 41.1,67.4 37.5,62.2 36.4,59.2" fill="none" stroke="#efe4c9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="48.0,18.0 112.0,18.0 112.0,76.0 48.0,76.0" fill="#23282a" fill-opacity="0.22"/>
+<polygon points="44.0,14.0 108.0,14.0 108.0,72.0 44.0,72.0" fill="#2a4570" stroke="#23282a" stroke-width="2.6" stroke-linejoin="round"/>
+<polygon points="48.0,18.0 104.0,18.0 104.0,68.0 48.0,68.0" fill="none" stroke="#f4ecd9" stroke-width="1.2" stroke-linejoin="round"/>
+<polygon points="80.0,56.0 101.0,56.0 101.0,65.0 80.0,65.0" fill="#f4ecd9"/>
+<polygon points="54.0,50.0 76.0,50.0 65.0,30.9" fill="none" stroke="#f4ecd9" stroke-width="3" stroke-linejoin="round"/>
+</svg>

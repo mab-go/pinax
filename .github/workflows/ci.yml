@@ -1,0 +1,107 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  statuses: write # to record the word check as the words status
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # GitHub gives no secrets to a pull request from a fork or from Dependabot, so the
+      # word list can't reach one. There CI skips only the word check, and says so on
+      # the run; a maintainer runs make words:check on the branch before merging.
+      NO_SECRETS: ${{ github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # make words:check scans all history, and fails on a shallow clone
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+
+      # The word list stays out of the repository, so it comes from a secret. If the
+      # secret is unset the list is empty, and make words:check fails rather than passes.
+      - name: Write the word list
+        if: env.NO_SECRETS != 'true'
+        env:
+          BANNED_WORDS: ${{ secrets.BANNED_WORDS }}
+        run: |
+          printf '%s\n' "$BANNED_WORDS" > "$RUNNER_TEMP/banned-words.txt"
+          echo "BANNED_WORDS_FILE=$RUNNER_TEMP/banned-words.txt" >> "$GITHUB_ENV"
+
+      - name: Install tools
+        run: make setup
+
+      - name: Check
+        if: env.NO_SECRETS != 'true'
+        run: make check
+
+      # A green run doesn't say whether the words were checked, so the word check is
+      # also its own words status, which main's ruleset requires. On a pull request it
+      # goes on the head commit, not the merge commit CI checked out.
+      - name: Record the word check
+        if: env.NO_SECRETS != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: >-
+          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=success
+          -f context=words -f description="make words:check passed in CI"
+
+      # Don't hand such a pull request the secret instead (pull_request_target): the
+      # word check's pass or fail would let anyone test guesses against the list.
+      - name: Check, without the word list
+        if: env.NO_SECRETS == 'true'
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          echo "::notice title=Word check skipped::This pull request gets no secrets, so make words:check didn't run here. Its words status waits for a maintainer to run make words:pr PR=$PR."
+          make check:no-secrets
+
+  # Pinax's output must not depend on the CPU. Go may fuse x + y*z into one instruction
+  # where the CPU has one, which rounds differently, so run the tests where it would:
+  # amd64 built for GOAMD64=v3, and arm64. draw/fused_test.go fails if Frame.At or an
+  # Affine fuses, and the golden files fail if anything else changes the output. The
+  # check job's make fused:check finds a fused instruction even where no test looks.
+  # The banner check catches what no conversion in Pinax can reach: Go's own sine and
+  # cosine fusing inside the standard library on these CPUs and changing a byte of
+  # Pinax's own banner.
+  cpus:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            goamd64: v3
+          - runner: ubuntu-24.04-arm
+            goamd64: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+
+      - name: Test
+        env:
+          GOAMD64: ${{ matrix.goamd64 }}
+        run: make test
+
+      - name: Check the banner
+        env:
+          GOAMD64: ${{ matrix.goamd64 }}
+        run: make banner:check
