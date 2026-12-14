@@ -1,6 +1,10 @@
 # Tools installed by make setup.
 /bin/
 
+# Coverage reports written by make test:cover.
+/coverage.out
+/coverage.html
+
 # Claude Code worktrees and per-user settings.
 /.claude/worktrees/
 /.claude/settings.local.json

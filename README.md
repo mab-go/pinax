@@ -122,10 +122,12 @@ Lettering outside that range fails with the character the faces don't have.
 
 ## Developing
 
-`make setup` installs golangci-lint into `bin/`. `make check` runs the tests, the lint,
-the fused check, and the word check, as CI does. Every `go` command in the Makefile runs on the Go that
-`go.mod` names, which is also the oldest Go a module using Pinax can build with.
-`go test ./<package> -update` rewrites that package's golden files in its `testdata/`.
+`make setup` installs golangci-lint, goimports, and gocyclo into `bin/`. `make check` runs
+everything CI runs: `go mod verify`, `go vet`, the lint, gocyclo, govulncheck, the tests,
+the fused check, the banner check, and the word check. `make help` lists every target.
+The lint runs on the Go that `go.mod` names, and so does CI, since that is the oldest Go a
+module using Pinax can build with. `go test ./<package> -update` rewrites that package's
+golden files in its `testdata/`.
 
 ## License
 
