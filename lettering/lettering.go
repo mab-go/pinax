@@ -131,26 +131,7 @@ func (f *Face) layout(s string, size, x, y, tracking float64) (outline, error) {
 			return nil, fmt.Errorf("load glyph for %q: %w", r, err)
 		}
 		for _, seg := range segs {
-			var c command
-			var args []fixed.Point26_6
-			switch seg.Op {
-			case sfnt.SegmentOpMoveTo:
-				c.op, args = 'M', seg.Args[:1]
-			case sfnt.SegmentOpLineTo:
-				c.op, args = 'L', seg.Args[:1]
-			case sfnt.SegmentOpQuadTo:
-				c.op, args = 'Q', seg.Args[:2]
-			case sfnt.SegmentOpCubeTo:
-				c.op, args = 'C', seg.Args[:3]
-			}
-			c.pts = make([]draw.Point, len(args))
-			for j, a := range args {
-				// Dividing by 64 is exact here, but the compiler multiplies by 1/64
-				// instead and may fuse that with the sum; round it first, as package
-				// draw explains. The segments' y already runs down the page.
-				c.pts[j] = draw.Point{X: x + float64(float64(a.X)/64), Y: y + float64(float64(a.Y)/64)}
-			}
-			o = append(o, c)
+			o = append(o, segment(seg, x, y))
 		}
 		adv, err := f.advance(r, idx, em)
 		if err != nil {
@@ -159,6 +140,31 @@ func (f *Face) layout(s string, size, x, y, tracking float64) (outline, error) {
 		x += adv + tracking
 	}
 	return o, nil
+}
+
+// segment returns seg, a segment of a glyph's outline, as a command, its points moved
+// by (x, y).
+func segment(seg sfnt.Segment, x, y float64) command {
+	var c command
+	var args []fixed.Point26_6
+	switch seg.Op {
+	case sfnt.SegmentOpMoveTo:
+		c.op, args = 'M', seg.Args[:1]
+	case sfnt.SegmentOpLineTo:
+		c.op, args = 'L', seg.Args[:1]
+	case sfnt.SegmentOpQuadTo:
+		c.op, args = 'Q', seg.Args[:2]
+	case sfnt.SegmentOpCubeTo:
+		c.op, args = 'C', seg.Args[:3]
+	}
+	c.pts = make([]draw.Point, len(args))
+	for j, a := range args {
+		// Dividing by 64 is exact here, but the compiler multiplies by 1/64 instead
+		// and may fuse that with the sum; round it first, as package draw explains.
+		// The segments' y already runs down the page.
+		c.pts[j] = draw.Point{X: x + float64(float64(a.X)/64), Y: y + float64(float64(a.Y)/64)}
+	}
+	return c
 }
 
 // write writes o as SVG path data, each point to two decimals, placed by place unless

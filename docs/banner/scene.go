@@ -94,21 +94,43 @@ func euclid(ax, base, r float64) (a, b, c draw.Point) {
 func scene(faces *lettering.Faces) (*draw.Drawing, error) {
 	var d draw.Drawing
 	fa, fb, fc := euclid(figureX, figureY, figureR)
+	tablet(&d)
+	if err := draft(&d, fa, fb, fc); err != nil {
+		return nil, err
+	}
+	stylus(&d)
+	blueprint(&d, fa, fb, fc)
+	if err := setLetters(&d, faces, fa, fb, fc); err != nil {
+		return nil, err
+	}
 
-	// The pile, its top board a tablet: a wooden rim round a field of wax.
+	// Lines of projection up the lift, from each rough point to its clean one.
+	for _, p := range []draw.Point{fa, fb, fc} {
+		lo, hi := iso(p.X, p.Y, pileTop), face([]draw.Point{p})[0]
+		d.Polyline([]draw.Point{lo, hi}, draw.Ink, draw.Hair, draw.CenterLine)
+		d.Polygon(draw.Circle(hi, 2.6, 16), draw.Paper, "", 0, "")
+	}
+	return &d, arrow(&d, fc)
+}
+
+// tablet draws the pile, its top board a tablet: a wooden rim round a field of wax.
+func tablet(d *draw.Drawing) {
 	for i := range pile {
 		fill := draw.Paper
 		if i == pile-1 {
 			fill = wood
 		}
-		prism(&d, 0, 0, float64(float64(i)*bt), fill)
+		prism(d, 0, 0, float64(float64(i)*bt), fill)
 	}
-	silhouette(&d, 0, 0, 0, pileTop)
+	silhouette(d, 0, 0, 0, pileTop)
 	const rim = 16.0
 	d.Polygon(on(box(rim, rim, bw-rim, bd-rim), 0, 0, pileTop), wax, draw.Ink, draw.Thin, "")
+}
 
-	// The draft, by hand: each straight line scratched twice, running past its ends,
-	// the circles overrunning where they began, and the letters scrawled.
+// draft scratches the figure through the tablet's wax by hand: each straight line
+// twice, running past its ends, the circles overrunning where they began, and the
+// letters scrawled.
+func draft(d *draw.Drawing, fa, fb, fc draw.Point) error {
 	h := hand.New(draftSeed)
 	var marks [][]draw.Point
 	for range 2 {
@@ -125,21 +147,25 @@ func scene(faces *lettering.Faces) (*draw.Drawing, error) {
 	} {
 		strokes, err := h.Letter(l.c, l.x, l.y, letter)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		marks = append(marks, strokes...)
 	}
 	for _, ps := range marks {
 		d.Polyline(on(ps, 0, 0, pileTop), scratch, 1.7, "")
 	}
+	return nil
+}
 
-	stylus(&d)
+// face places points of the lifted board's face, in its own units, on it.
+func face(ps []draw.Point) []draw.Point { return on(ps, lx, ly, liftTop) }
 
-	// The lifted board, kept parallel, with the sheet on its face: a double border, and
-	// a title block of its own size, ruled as the real one is.
-	prism(&d, lx, ly, lz, blue)
-	silhouette(&d, lx, ly, lz, bt)
-	face := func(ps []draw.Point) []draw.Point { return on(ps, lx, ly, liftTop) }
+// blueprint draws the lifted board, kept parallel, with the sheet on its face: a
+// double border, a title block of its own size, ruled as the real one is and signed,
+// and the figure drawn clean.
+func blueprint(d *draw.Drawing, fa, fb, fc draw.Point) {
+	prism(d, lx, ly, lz, blue)
+	silhouette(d, lx, ly, lz, bt)
 	d.Polygon(face(box(14, 14, bw-14, bd-14)), "none", draw.Paper, 1.4, "")
 	d.Polygon(face(box(20, 20, bw-20, bd-20)), "none", draw.Paper, 0.7, "")
 	const tw, th = 110.0, 48.0
@@ -163,8 +189,11 @@ func scene(faces *lettering.Faces) (*draw.Drawing, error) {
 	d.Polygon(face(draw.Circle(fa, figureR, 144)), "none", draw.Paper, draw.Hair, "")
 	d.Polygon(face(draw.Circle(fb, figureR, 144)), "none", draw.Paper, draw.Hair, "")
 	d.Polygon(face([]draw.Point{fa, fb, fc}), "none", draw.Paper, 2.6, "")
+}
 
-	// Its letters, set in the mono face, in paper, laid on the board's face.
+// setLetters sets the clean figure's letters in the mono face, in paper, laid on the
+// lifted board's face.
+func setLetters(d *draw.Drawing, faces *lettering.Faces, fa, fb, fc draw.Point) error {
 	var shapes []lettering.Shape
 	for _, t := range []lettering.Text{
 		{S: "A", X: fa.X - 3 - set, Y: fa.Y + 3 + set},
@@ -174,7 +203,7 @@ func scene(faces *lettering.Faces) (*draw.Drawing, error) {
 		t.Face, t.Size, t.Fill = faces.Mono, set, draw.Paper
 		s, err := t.Shape()
 		if err != nil {
-			return nil, err
+			return err
 		}
 		shapes = append(shapes, s)
 	}
@@ -186,14 +215,7 @@ func scene(faces *lettering.Faces) (*draw.Drawing, error) {
 		}
 		return strings.Join(paths, "\n")
 	}, face([]draw.Point{{X: fa.X - 16, Y: fa.Y + 16}, {X: fb.X + 16, Y: fb.Y + 16}, {X: fc.X, Y: fc.Y - 20}})...)
-
-	// Lines of projection up the lift, from each rough point to its clean one.
-	for _, p := range []draw.Point{fa, fb, fc} {
-		lo, hi := iso(p.X, p.Y, pileTop), face([]draw.Point{p})[0]
-		d.Polyline([]draw.Point{lo, hi}, draw.Ink, draw.Hair, draw.CenterLine)
-		d.Polygon(draw.Circle(hi, 2.6, 16), draw.Paper, "", 0, "")
-	}
-	return &d, arrow(&d, fc)
+	return nil
 }
 
 // prism draws a board at (ox, oy, oz): its lit end, its shaded side, and its top,
