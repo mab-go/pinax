@@ -124,6 +124,12 @@ func TestShape(t *testing.T) {
 		}
 	}
 
+}
+
+func TestShapeSheared(t *testing.T) {
+	fs := faces(t)
+	identity := draw.Affine{A: 1, D: 1}
+
 	// Sheared, every point moves across by half its height, and keeps its height.
 	shape, err := Text{Face: fs.Mono, S: "AB", Size: 13, X: 4, Y: 20}.Shape()
 	if err != nil {
@@ -140,7 +146,10 @@ func TestShape(t *testing.T) {
 			t.Errorf("point (%v, %v): sheared to (%v, %v), want (%.3f, %v)", x, y, slanted[i], slanted[i+1], x+0.5*y, y)
 		}
 	}
+}
 
+func TestShapeMissingGlyph(t *testing.T) {
+	fs := faces(t)
 	if _, err := (Text{Face: fs.Mono, S: "ü", Size: 10}).Shape(); err == nil ||
 		!strings.Contains(err.Error(), `set "ü"`) {
 		t.Errorf("Shape: got %v, want an error naming the text", err)

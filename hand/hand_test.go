@@ -78,30 +78,38 @@ func TestLine(t *testing.T) {
 		{pt(3, 3), pt(3, 4)},
 	} {
 		for seed := range uint64(50) {
-			h := New(seed)
-			ps := h.Line(c.a, c.b)
-			dx, dy := c.b.X-c.a.X, c.b.Y-c.a.Y
-			l := math.Sqrt(dx*dx + dy*dy)
-			ux, uy := dx/l, dy/l
-			along := func(p draw.Point) float64 { return (p.X-c.a.X)*ux + (p.Y-c.a.Y)*uy }
-			across := func(p draw.Point) float64 { return -(p.X-c.a.X)*uy + (p.Y-c.a.Y)*ux }
+			checkLine(t, c.a, c.b, seed)
+		}
+	}
+}
 
-			for i, p := range ps {
-				if d := math.Abs(across(p)); d > h.Waver+tolerance {
-					t.Fatalf("%v to %v, seed %d: point %d is %v from the line, more than Waver", c.a, c.b, seed, i, d)
-				}
-				if i > 0 && i < len(ps)-1 {
-					if s := along(p) - along(ps[i-1]); math.Abs(s-h.Step) > tolerance {
-						t.Fatalf("%v to %v, seed %d: points %d and %d are %v apart, want Step", c.a, c.b, seed, i-1, i, s)
-					}
-				}
+// checkLine checks the line a hand seeded with seed draws from a to b: every point
+// within Waver of the true line, Step apart along it, and each end run a third of
+// Overshoot to all of it past.
+func checkLine(t *testing.T, a, b draw.Point, seed uint64) {
+	t.Helper()
+	h := New(seed)
+	ps := h.Line(a, b)
+	dx, dy := b.X-a.X, b.Y-a.Y
+	l := math.Sqrt(dx*dx + dy*dy)
+	ux, uy := dx/l, dy/l
+	along := func(p draw.Point) float64 { return (p.X-a.X)*ux + (p.Y-a.Y)*uy }
+	across := func(p draw.Point) float64 { return -(p.X-a.X)*uy + (p.Y-a.Y)*ux }
+
+	for i, p := range ps {
+		if d := math.Abs(across(p)); d > h.Waver+tolerance {
+			t.Fatalf("%v to %v, seed %d: point %d is %v from the line, more than Waver", a, b, seed, i, d)
+		}
+		if i > 0 && i < len(ps)-1 {
+			if s := along(p) - along(ps[i-1]); math.Abs(s-h.Step) > tolerance {
+				t.Fatalf("%v to %v, seed %d: points %d and %d are %v apart, want Step", a, b, seed, i-1, i, s)
 			}
-			before, after := -along(ps[0]), along(ps[len(ps)-1])-l
-			for _, past := range []float64{before, after} {
-				if past < h.Overshoot/3-tolerance || past > h.Overshoot+tolerance {
-					t.Fatalf("%v to %v, seed %d: runs %v past an end, want a third of Overshoot to all of it", c.a, c.b, seed, past)
-				}
-			}
+		}
+	}
+	before, after := -along(ps[0]), along(ps[len(ps)-1])-l
+	for _, past := range []float64{before, after} {
+		if past < h.Overshoot/3-tolerance || past > h.Overshoot+tolerance {
+			t.Fatalf("%v to %v, seed %d: runs %v past an end, want a third of Overshoot to all of it", a, b, seed, past)
 		}
 	}
 }
@@ -131,6 +139,8 @@ func TestLetters(t *testing.T) {
 	h := New(1)
 	const x, y, size = 100.0, 200.0, 26.0
 	wide := 9 * size / 13
+	// Inside its box, give or take a hand's overrun.
+	lo, hi := pt(x-3, y-size-3), pt(x+1.15*wide+3, y+3)
 	for c := 'A'; c <= 'Z'; c++ {
 		strokes, err := h.Letter(c, x, y, size)
 		if err != nil {
@@ -144,13 +154,22 @@ func TestLetters(t *testing.T) {
 				t.Errorf("%q has a stroke of %d points", c, len(s))
 			}
 			for _, p := range s {
-				// Inside its box, give or take a hand's overrun.
-				if p.X < x-3 || p.X > x+1.15*wide+3 || p.Y < y-size-3 || p.Y > y+3 {
+				if !within(p, lo, hi) {
 					t.Errorf("%q has a point at %v, outside its box", c, p)
 				}
 			}
 		}
 	}
+}
+
+// within reports whether p lies in the box from lo to hi, its edge included.
+func within(p, lo, hi draw.Point) bool {
+	return lo.X <= p.X && p.X <= hi.X && lo.Y <= p.Y && p.Y <= hi.Y
+}
+
+func TestLetterUnknown(t *testing.T) {
+	h := New(1)
+	const x, y, size = 100.0, 200.0, 26.0
 	for _, c := range []rune{'a', 'z', '1', ' ', 'É', '?'} {
 		if _, err := h.Letter(c, x, y, size); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%q", c)) {
 			t.Errorf("%q: got %v, want an error naming it", c, err)

@@ -81,35 +81,49 @@ func (d *Drawing) SVG(f Frame) string {
 // position it tries, in the center. A drawing with no extent, or an area with no
 // width or height, gets a scale of 1 at area's top left corner.
 func (d *Drawing) Fit(area, avoid Rect, margin float64) Frame {
-	// Find how far the drawing reaches.
-	minX, maxX, minY, maxY := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
-	for _, p := range d.pts {
-		minX, maxX = math.Min(minX, p.X), math.Max(maxX, p.X)
-		minY, maxY = math.Min(minY, p.Y), math.Max(maxY, p.Y)
-	}
+	reach, ok := d.extent()
 	bw, bh := area.Max.X-area.Min.X, area.Max.Y-area.Min.Y
-	if len(d.pts) == 0 || (maxX == minX && maxY == minY) || bw <= 0 || bh <= 0 {
+	if !ok || bw <= 0 || bh <= 0 {
 		return Frame{S: 1, X: area.Min.X, Y: area.Min.Y}
 	}
 
 	// Start at the largest scale that fits area, avoid or not, and shrink it a step at
-	// a time until one of the positions keeps the drawing clear. Each product is
-	// rounded before the sum, as in Frame.At.
-	s := math.Min(bw/(maxX-minX), bh/(maxY-minY))
+	// a time until one of the positions keeps the drawing clear.
+	s := math.Min(bw/(reach.Max.X-reach.Min.X), bh/(reach.Max.Y-reach.Min.Y))
 	least := s / 100
-	for {
+	for s >= least {
 		for _, fx := range []float64{0.5, 0.4, 0.3, 0.2, 0.1, 0} {
 			for _, fy := range []float64{0.5, 0.3, 0} {
-				f := Frame{S: s,
-					X: area.Min.X + float64((bw-float64(s*(maxX-minX)))*fx) - float64(s*minX),
-					Y: area.Min.Y + float64((bh-float64(s*(maxY-minY)))*fy) - float64(s*minY)}
-				if d.clear(f, avoid, margin) || s < least {
+				if f := place(area, reach, s, fx, fy); d.clear(f, avoid, margin) {
 					return f
 				}
 			}
 		}
 		s *= 0.99
 	}
+	return place(area, reach, s, 0.5, 0.5)
+}
+
+// extent returns the box the drawing's points reach across, and whether they reach
+// across any: false if it has no points, or has them all at one place.
+func (d *Drawing) extent() (Rect, bool) {
+	minX, maxX, minY, maxY := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
+	for _, p := range d.pts {
+		minX, maxX = math.Min(minX, p.X), math.Max(maxX, p.X)
+		minY, maxY = math.Min(minY, p.Y), math.Max(maxY, p.Y)
+	}
+	reach := Rect{Min: Point{X: minX, Y: minY}, Max: Point{X: maxX, Y: maxY}}
+	return reach, len(d.pts) > 0 && (maxX != minX || maxY != minY)
+}
+
+// place returns the frame that draws a drawing reaching across reach at scale s in
+// area, with fx of the room it leaves across area to its left and fy of the room it
+// leaves down area above it. Each product is rounded before the sum, as in Frame.At.
+func place(area, reach Rect, s, fx, fy float64) Frame {
+	bw, bh := area.Max.X-area.Min.X, area.Max.Y-area.Min.Y
+	return Frame{S: s,
+		X: area.Min.X + float64((bw-float64(s*(reach.Max.X-reach.Min.X)))*fx) - float64(s*reach.Min.X),
+		Y: area.Min.Y + float64((bh-float64(s*(reach.Max.Y-reach.Min.Y)))*fy) - float64(s*reach.Min.Y)}
 }
 
 // clear reports whether every point and edge of the drawing, placed by f, stays more

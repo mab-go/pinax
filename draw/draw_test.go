@@ -165,8 +165,7 @@ func TestFit(t *testing.T) {
 
 	// A square with nothing to avoid goes as large as the area's height allows, in the
 	// middle.
-	var sq Drawing
-	sq.Polygon([]Point{{X: 0, Y: 0}, {X: 10, Y: 0}, {X: 10, Y: 10}, {X: 0, Y: 10}}, Paper, Ink, Thin, "")
+	sq := square(10)
 	if got, want := sq.Fit(area, far, 0), (Frame{S: 10, X: 50, Y: 0}); got != want {
 		t.Errorf("nothing to avoid: got %+v, want %+v", got, want)
 	}
@@ -190,9 +189,21 @@ func TestFit(t *testing.T) {
 		t.Errorf("a large corner: scale %v, want it shrunk below 10", f.S)
 	}
 
+	// Fit gives up relative to the scale it starts at, so a drawing in large units
+	// is placed clear as one in small units is.
+	for _, unit := range []float64{1, 1e6} {
+		d := square(10 * unit)
+		if f := d.Fit(area, big, 5); !d.clear(f, big, 5) {
+			t.Errorf("a square %g units across: %+v is not clear", 10*unit, f)
+		}
+	}
+}
+
+func TestFitNothingToFit(t *testing.T) {
 	// A drawing with no extent, or an area with no size, gets a scale of 1 at the
 	// area's top left corner.
 	inset := Rect{Min: Point{X: 7, Y: 9}, Max: Point{X: 200, Y: 100}}
+	far := Rect{Min: Point{X: 1000, Y: 1000}, Max: Point{X: 1001, Y: 1001}}
 	var empty Drawing
 	if got, want := empty.Fit(inset, far, 0), (Frame{S: 1, X: 7, Y: 9}); got != want {
 		t.Errorf("empty: got %+v, want %+v", got, want)
@@ -203,27 +214,31 @@ func TestFit(t *testing.T) {
 		t.Errorf("a single point: got %+v, want %+v", got, want)
 	}
 	backward := Rect{Min: Point{X: 50, Y: 50}, Max: Point{X: 10, Y: 100}}
-	if got, want := sq.Fit(backward, far, 0), (Frame{S: 1, X: 50, Y: 50}); got != want {
+	if got, want := square(10).Fit(backward, far, 0), (Frame{S: 1, X: 50, Y: 50}); got != want {
 		t.Errorf("an area with no width: got %+v, want %+v", got, want)
-	}
-	// Fit gives up relative to the scale it starts at, so a drawing in large units
-	// is placed clear as one in small units is.
-	for _, unit := range []float64{1, 1e6} {
-		var d Drawing
-		d.Polygon([]Point{{X: 0, Y: 0}, {X: 10 * unit, Y: 0}, {X: 10 * unit, Y: 10 * unit}, {X: 0, Y: 10 * unit}},
-			Paper, Ink, Thin, "")
-		if f := d.Fit(area, big, 5); !d.clear(f, big, 5) {
-			t.Errorf("a square %g units across: %+v is not clear", 10*unit, f)
-		}
-	}
-
-	// When nothing is clear, it gives up below 1% of its first scale, in the center.
-	everything := Rect{Min: Point{X: -1, Y: -1}, Max: Point{X: 201, Y: 101}}
-	if f := sq.Fit(area, everything, 0); f.S >= 0.1 || f.S < 0.099 {
-		t.Errorf("nothing clear: scale %v, want it just under 0.1, 1%% of 10", f.S)
 	}
 
 	if !strings.HasSuffix(dot.SVG(Frame{S: 1}), "\n") {
 		t.Error("SVG: want each item followed by a newline")
 	}
+}
+
+func TestFitGivesUp(t *testing.T) {
+	// When nothing is clear, it gives up below 1% of its first scale, in the center.
+	area := Rect{Min: Point{X: 0, Y: 0}, Max: Point{X: 200, Y: 100}}
+	everything := Rect{Min: Point{X: -1, Y: -1}, Max: Point{X: 201, Y: 101}}
+	f := square(10).Fit(area, everything, 0)
+	if f.S >= 0.1 || f.S < 0.099 {
+		t.Errorf("nothing clear: scale %v, want it just under 0.1, 1%% of 10", f.S)
+	}
+	if want := place(area, Rect{Max: Point{X: 10, Y: 10}}, f.S, 0.5, 0.5); f != want {
+		t.Errorf("nothing clear: got %+v, want %+v, in the center", f, want)
+	}
+}
+
+// square returns a drawing of a square side across, its top left corner at the origin.
+func square(side float64) *Drawing {
+	var d Drawing
+	d.Polygon([]Point{{X: 0, Y: 0}, {X: side, Y: 0}, {X: side, Y: side}, {X: 0, Y: side}}, Paper, Ink, Thin, "")
+	return &d
 }
